@@ -9,10 +9,10 @@ export function MasterVolume({
   onChange: (v: number) => void;
 }) {
   return (
-    <div className="master-volume">
+    <div className="control-group master-volume">
       <SpeakerIcon />
       <input
-        className="master-volume-slider"
+        className="control-slider"
         type="range"
         min={MASTER_VOLUME.min}
         max={MASTER_VOLUME.max}
@@ -21,7 +21,7 @@ export function MasterVolume({
         onChange={(e) => onChange(Number(e.target.value))}
         title="Master volume"
       />
-      <span className="master-volume-value">{Math.round(volume * 100)}</span>
+      <span className="control-value master-volume-value">{Math.round(volume * 100)}</span>
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { SoundTouch } from "soundtouchjs";
-import { PcmSource } from "./pcmSource";
+import { Voice } from "./voice";
 import type { LoopFrames, MixerCommand, MixerEvent } from "../mixerProtocol";
 
 // AudioWorkletGlobalScope isn't in TypeScript's DOM lib.
@@ -9,58 +8,13 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
 
-/** Input frames fed to SoundTouch per step. */
-const CHUNK_FRAMES = 1024;
 /** A voice is topped up in the background once its ready output drops below this. */
 const LOW_WATER_FRAMES = 2048;
 /** Position updates go out every N render quanta (128 frames each). */
 const POST_EVERY_QUANTA = 6;
 
-class Voice {
-  readonly source: PcmSource;
-  readonly st = new SoundTouch();
-  private readonly scratch = new Float32Array(CHUNK_FRAMES * 2);
-  /** Virtual source position of the next frame to feed. */
-  readPos = 0;
-  gain = 1;
-  target = 1;
-  exhausted = false;
-
-  constructor(samples: Int16Array) {
-    this.source = new PcmSource(samples);
-    this.st.pitch = 1;
-  }
-
-  get ready(): number {
-    return this.st.outputBuffer.frameCount;
-  }
-
-  feed(): void {
-    const n = this.source.extract(this.scratch, CHUNK_FRAMES, this.readPos);
-    if (n === 0) {
-      this.exhausted = true;
-      return;
-    }
-    this.readPos += n;
-    this.st.inputBuffer.putSamples(this.scratch, 0, n);
-    this.st.process();
-  }
-
-  /** Source frames still buffered inside SoundTouch (not yet audible). */
-  buffered(tempo: number): number {
-    const st = this.st;
-    return st.inputBuffer.frameCount + st._intermediateBuffer.frameCount + st.outputBuffer.frameCount * tempo;
-  }
-
-  reset(frame: number): void {
-    this.st.clear();
-    this.readPos = frame;
-    this.exhausted = false;
-  }
-}
-
 /**
- * Mixes every stem on the audio thread: per-stem SoundTouch time-stretch,
+ * Mixes every stem on the audio thread: per-stem SoundTouch time-stretch and key change,
  * gains, loop wrapping and position reporting. Keeping all of it here means
  * the main thread (React, canvas) can never starve the audio.
  */
@@ -69,6 +23,7 @@ class StemMixerProcessor extends AudioWorkletProcessor {
   private order: Voice[] = [];
   private playing = false;
   private tempo = 1;
+  private semitones = 0;
   private loop: LoopFrames | null = null;
   private totalFrames = 0;
   private epoch = 0;
@@ -86,8 +41,9 @@ class StemMixerProcessor extends AudioWorkletProcessor {
   private handle(cmd: MixerCommand): void {
     switch (cmd.type) {
       case "load": {
-        const voice = new Voice(new Int16Array(cmd.buffer, cmd.byteOffset, cmd.length));
-        voice.st.tempo = this.tempo;
+        const voice = new Voice(new Int16Array(cmd.buffer, cmd.byteOffset, cmd.length), cmd.pitched);
+        voice.setTempo(this.tempo);
+        voice.setTranspose(this.semitones);
         voice.source.loop = this.loop;
         this.voices.set(cmd.id, voice);
         this.order = [...this.voices.values()];
@@ -101,7 +57,10 @@ class StemMixerProcessor extends AudioWorkletProcessor {
       }
       case "tempo":
         this.tempo = cmd.value;
-        for (const v of this.order) v.st.tempo = cmd.value;
+        for (const v of this.order) v.setTempo(cmd.value);
+        break;
+      case "transpose":
+        this.setTranspose(cmd.semitones);
         break;
       case "loop":
         this.setLoop(cmd.loop);
@@ -134,16 +93,34 @@ class StemMixerProcessor extends AudioWorkletProcessor {
     this.loop = loop;
   }
 
+  private setTranspose(semitones: number): void {
+    if (semitones === this.semitones) return;
+    this.semitones = semitones;
+    // SoundTouch reorders its stages when the pitch crosses 1, which would
+    // garble whatever is buffered. Restarting every voice from the audible
+    // position avoids that, keeps the stems aligned, and makes the new key
+    // heard at once.
+    const frame = this.audibleFrame();
+    for (const v of this.order) {
+      v.setTranspose(semitones);
+      v.reset(frame);
+    }
+  }
+
   /** Audible position: what's been fed minus what's still queued, folded into the loop. */
   private audibleVirtual(): number {
     const ref = this.order[0];
-    return ref ? Math.max(0, ref.readPos - ref.buffered(this.tempo)) : 0;
+    return ref ? Math.max(0, ref.readPos - ref.buffered()) : 0;
+  }
+
+  /** Audible position in the song itself. */
+  private audibleFrame(): number {
+    return this.order[0]?.source.mapPosition(this.audibleVirtual()) ?? 0;
   }
 
   private postPosition(): void {
-    const ref = this.order[0];
-    if (!ref) return;
-    this.post({ type: "pos", frame: ref.source.mapPosition(this.audibleVirtual()), at: currentTime, epoch: this.epoch });
+    if (this.order.length === 0) return;
+    this.post({ type: "pos", frame: this.audibleFrame(), at: currentTime, epoch: this.epoch });
   }
 
   /** Top up the emptiest voice by one chunk - keeps the DSP spread across quanta. */
@@ -176,7 +153,7 @@ class StemMixerProcessor extends AudioWorkletProcessor {
     this.prefetch();
 
     for (const v of this.order) {
-      const ob = v.st.outputBuffer;
+      const ob = v.output;
       const take = Math.min(n, ob.frameCount);
       const vec = ob.vector;
       let o = ob.startIndex;

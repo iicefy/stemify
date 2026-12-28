@@ -9,8 +9,9 @@ for what this is and how it's built.
 drums/bass/vocals/guitar/piano/other -> a DAW-style player (Web Audio
 API + soundtouchjs, sample-accurate-enough sync across all 6 stems,
 per-track mute/solo/volume, waveform lanes, click-to-seek, transport
-bar, master volume, drag-to-loop a section, and pitch-preserving
-playback speed 0.5x-1.5x).
+bar, master volume, drag-to-loop a section, pitch-preserving playback
+speed 0.5x-1.5x, and key change of up to 12 semitones either way with
+the drums left alone).
 
 ## Local dev
 

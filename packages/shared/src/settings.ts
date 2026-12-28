@@ -18,6 +18,8 @@ export interface TrackMix {
 export interface SongSettings {
   masterVolume: number;
   playbackRate: number;
+  /** Key change in semitones; missing in settings saved by older versions. */
+  transpose?: number;
   loopEnabled: boolean;
   loopRegion: LoopRegion | null;
   tracks: Record<string, TrackMix>;

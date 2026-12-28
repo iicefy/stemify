@@ -36,6 +36,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
   const [trackStates, setTrackStates] = useState<Map<string, TrackMix>>(new Map());
   const [masterVolume, setMasterVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [transpose, setTranspose] = useState(0);
   const [loopRegion, setLoopRegionState] = useState<LoopRegion | null>(null);
   const [loopEnabled, setLoopEnabled] = useState(false);
 
@@ -94,7 +95,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
     emitTime(0);
 
     engine
-      .loadStems(stems.map((s) => ({ id: s.id, url: stemUrl(songId, s.id) })))
+      .loadStems(stems.map((s) => ({ id: s.id, url: stemUrl(songId, s.id), pitched: s.name !== "drums" })))
       .then(({ peaks, duration }) => {
         if (cancelled) return;
         const restored = restoreSettings(settingsRef.current, stems, duration);
@@ -102,6 +103,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
         setTrackStates(restored.trackStates);
         setMasterVolume(restored.masterVolume);
         setPlaybackRate(restored.playbackRate);
+        setTranspose(restored.transpose);
         setLoopRegionState(restored.loopRegion);
         setLoopEnabled(restored.loopEnabled);
         setDuration(duration);
@@ -133,6 +135,10 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
     if (ready) engineRef.current?.setTempo(playbackRate);
   }, [playbackRate, ready]);
 
+  useEffect(() => {
+    if (ready) engineRef.current?.setTranspose(transpose);
+  }, [transpose, ready]);
+
   // The engine wraps the loop inside the audio callback (sample-accurate,
   // no seek), so it just needs to be told the current region.
   useEffect(() => {
@@ -140,8 +146,8 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
   }, [loopEnabled, loopRegion, ready]);
 
   const playerSettings = useMemo<PlayerSettings | null>(
-    () => (ready ? { trackStates, masterVolume, playbackRate, loopRegion, loopEnabled } : null),
-    [ready, trackStates, masterVolume, playbackRate, loopRegion, loopEnabled]
+    () => (ready ? { trackStates, masterVolume, playbackRate, transpose, loopRegion, loopEnabled } : null),
+    [ready, trackStates, masterVolume, playbackRate, transpose, loopRegion, loopEnabled]
   );
   useSettingsAutosave(songId, stems, playerSettings);
 
@@ -208,6 +214,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
       setVolume: (stemId: string, volume: number) => updateTrack(stemId, (t) => ({ ...t, volume })),
       setMasterVolume,
       setPlaybackRate,
+      setTranspose,
       setLoopRegion: (region: LoopRegion) => {
         setLoopRegionState(region);
         setLoopEnabled(true);
@@ -231,6 +238,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
     trackStates,
     masterVolume,
     playbackRate,
+    transpose,
     loopRegion,
     loopEnabled,
     ...controls,

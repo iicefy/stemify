@@ -10,6 +10,7 @@ const stems = [
 const saved: SongSettings = {
   masterVolume: 0.8,
   playbackRate: 0.75,
+  transpose: -2,
   loopEnabled: true,
   loopRegion: { start: 10, end: 20 },
   tracks: { drums: { muted: true, solo: false, volume: 0.5 } },
@@ -20,6 +21,7 @@ describe("restoreSettings", () => {
     const state = restoreSettings(null, stems, 100);
     expect(state.masterVolume).toBe(1);
     expect(state.playbackRate).toBe(1);
+    expect(state.transpose).toBe(0);
     expect(state.loopRegion).toBeNull();
     expect(state.loopEnabled).toBe(false);
     expect(state.trackStates.get("a1")).toEqual({ muted: false, solo: false, volume: 1 });
@@ -34,12 +36,19 @@ describe("restoreSettings", () => {
     const junk = {
       masterVolume: 9,
       playbackRate: "fast",
+      transpose: 40,
       tracks: { drums: { muted: 1, solo: 0, volume: -3 } },
     } as unknown as SongSettings;
     const state = restoreSettings(junk, stems, 100);
     expect(state.masterVolume).toBe(1.5);
     expect(state.playbackRate).toBe(1);
+    expect(state.transpose).toBe(12);
     expect(state.trackStates.get("a1")).toEqual({ muted: true, solo: false, volume: 0 });
+  });
+
+  it("opens songs saved before key change existed in their original key", () => {
+    const { transpose: _, ...old } = saved;
+    expect(restoreSettings(old, stems, 100).transpose).toBe(0);
   });
 
   it("drops a loop that doesn't fit the song", () => {

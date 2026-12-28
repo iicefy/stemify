@@ -6,7 +6,7 @@ import type { LoopFrames, MixerCommand, MixerEvent } from "./mixerProtocol";
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /**
- * Multi-track playback with pitch-preserving tempo control.
+ * Multi-track playback with independent tempo and key control.
  *
  * Stems stay as raw 16-bit PCM (parsed straight from the WAV, no decode, no
  * float copy) and are handed to a single AudioWorklet that time-stretches,
@@ -23,6 +23,7 @@ export class PlaybackEngine {
   private gains = new Map<string, number>();
   private masterValue = 1;
   private tempo = 1;
+  private semitones = 0;
   private loop: { start: number; end: number } | null = null;
 
   private sampleRate = 44100;
@@ -35,11 +36,12 @@ export class PlaybackEngine {
 
   onEnded: (() => void) | null = null;
 
+  /** Stems with `pitched: false` (drums) keep their pitch when the key changes. */
   async loadStems(
-    stems: { id: string; url: string }[]
+    stems: { id: string; url: string; pitched: boolean }[]
   ): Promise<{ peaks: Map<string, PeakPyramid>; duration: number }> {
     const files = await Promise.all(
-      stems.map(async (stem) => ({ id: stem.id, ab: await (await fetch(stem.url)).arrayBuffer() }))
+      stems.map(async (stem) => ({ id: stem.id, pitched: stem.pitched, ab: await (await fetch(stem.url)).arrayBuffer() }))
     );
     this.assertAlive();
 
@@ -78,12 +80,16 @@ export class PlaybackEngine {
 
       // Transferring hands the buffer to the audio thread with no copy.
       const { buffer, byteOffset, length } = pcm.samples;
-      this.send({ type: "load", id: file.id, buffer: buffer as ArrayBuffer, byteOffset, length }, [buffer as ArrayBuffer]);
+      this.send(
+        { type: "load", id: file.id, buffer: buffer as ArrayBuffer, byteOffset, length, pitched: file.pitched },
+        [buffer as ArrayBuffer]
+      );
       await yieldToMain(); // keep the page responsive between stems
       this.assertAlive();
     }
 
     this.send({ type: "tempo", value: this.tempo });
+    this.send({ type: "transpose", semitones: this.semitones });
     for (const [id, value] of this.gains) this.send({ type: "gain", id, value });
     if (this.loop) this.applyLoop();
 
@@ -124,6 +130,11 @@ export class PlaybackEngine {
   setTempo(rate: number): void {
     this.tempo = rate;
     this.send({ type: "tempo", value: rate });
+  }
+
+  setTranspose(semitones: number): void {
+    this.semitones = semitones;
+    this.send({ type: "transpose", semitones });
   }
 
   setLoop(region: { start: number; end: number } | null): void {

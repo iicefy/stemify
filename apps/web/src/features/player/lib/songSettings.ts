@@ -1,12 +1,13 @@
 import type { LoopRegion, SongSettings, Stem, TrackMix } from "../../../api";
 import { clamp, isFiniteNumber } from "../../../lib/math";
-import { MASTER_VOLUME, PLAYBACK_RATE, TRACK_VOLUME } from "./limits";
+import { MASTER_VOLUME, PLAYBACK_RATE, TRACK_VOLUME, TRANSPOSE } from "./limits";
 
 /** The player state that's remembered per song. Tracks are keyed by stem id. */
 export interface PlayerSettings {
   trackStates: Map<string, TrackMix>;
   masterVolume: number;
   playbackRate: number;
+  transpose: number;
   loopRegion: LoopRegion | null;
   loopEnabled: boolean;
 }
@@ -48,6 +49,7 @@ export function restoreSettings(saved: SongSettings | null, stems: Stem[], durat
     trackStates,
     masterVolume: isFiniteNumber(saved?.masterVolume) ? clamp(saved.masterVolume, MASTER_VOLUME.min, MASTER_VOLUME.max) : 1,
     playbackRate: isFiniteNumber(saved?.playbackRate) ? clamp(saved.playbackRate, PLAYBACK_RATE.min, PLAYBACK_RATE.max) : 1,
+    transpose: isFiniteNumber(saved?.transpose) ? clamp(Math.round(saved.transpose), TRANSPOSE.min, TRANSPOSE.max) : 0,
     loopRegion: regionValid ? { start: region.start, end: region.end } : null,
     loopEnabled: regionValid && !!saved?.loopEnabled,
   };
@@ -63,6 +65,7 @@ export function toSongSettings(state: PlayerSettings, stems: Stem[]): SongSettin
   return {
     masterVolume: state.masterVolume,
     playbackRate: state.playbackRate,
+    transpose: state.transpose,
     loopEnabled: state.loopEnabled,
     loopRegion: state.loopRegion,
     tracks,

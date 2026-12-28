@@ -11,7 +11,8 @@
   font-family: system-ui, sans-serif;
 
   --track-header-width: 190px;
-  --daw-topbar-height: 58px;
+  --daw-header-height: 48px;
+  --daw-control-bar-height: 64px;
 
   /* Minimal, mostly-neutral palette. One accent (primary blue) carries
      every "active/selected/primary" state; red is reserved for mute only.

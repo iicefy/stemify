@@ -8,22 +8,30 @@ import { trackColor } from "../lib/trackColors";
 const SKELETON_STEM_COUNT = 6;
 
 /**
- * Placeholder shapes for the topbar tools and track rows while a song is
+ * Placeholder shapes for the control bar and track rows while a song is
  * loading. Real info (title, stem names/colors) swaps in the moment it's
  * known instead of waiting for the whole page to be ready - the waveform and
  * playback controls are usually the only things still loading by then.
  */
 
-/** The whole top-right tool cluster (speed, zoom, loop, master volume). */
-export function ToolbarSkeleton() {
+/** The bottom bar: speed and key, transport, master volume. */
+export function ControlBarSkeleton() {
   return (
-    <>
-      <span className="skeleton topbar-tool-skeleton speed-control-skeleton" aria-hidden="true" />
-      <span className="skeleton topbar-tool-skeleton zoom-control-skeleton" aria-hidden="true" />
-      <span className="skeleton topbar-tool-skeleton loop-toggle-skeleton" aria-hidden="true" />
-      <span className="topbar-divider" />
-      <span className="skeleton topbar-tool-skeleton master-volume-skeleton" aria-hidden="true" />
-    </>
+    <div className="control-bar" aria-hidden="true">
+      <div className="control-bar-zone">
+        <span className="skeleton control-skeleton speed-control-skeleton" />
+        <span className="skeleton control-skeleton key-control-skeleton" />
+      </div>
+      <div className="transport">
+        <span className="skeleton skeleton-line transport-time-skeleton" />
+        <span className="skeleton transport-btn-skeleton" />
+        <span className="skeleton transport-btn-skeleton transport-play-skeleton" />
+        <span className="skeleton control-skeleton loop-toggle-skeleton" />
+      </div>
+      <div className="control-bar-zone control-bar-right">
+        <span className="skeleton control-skeleton master-volume-skeleton" />
+      </div>
+    </div>
   );
 }
 
@@ -36,6 +44,10 @@ export function TimelineSkeleton({ stems }: { stems: Stem[] | null }) {
   return (
     <div className="daw-main">
       <RulerSkeleton />
+      <div className="track-row zoom-scrollbar-row" aria-hidden="true">
+        <div className="track-header" />
+        <div className="track-waveform" />
+      </div>
       <div className="daw-tracks">
         {stems
           ? stems.map((stem, i) => (
@@ -49,16 +61,6 @@ export function TimelineSkeleton({ stems }: { stems: Stem[] | null }) {
 
 export function TitleSkeleton() {
   return <span className="skeleton skeleton-line daw-title-skeleton" aria-hidden="true" />;
-}
-
-export function TransportSkeleton() {
-  return (
-    <div className="transport" aria-hidden="true">
-      <span className="skeleton transport-btn-skeleton" />
-      <span className="skeleton transport-btn-skeleton" />
-      <span className="skeleton skeleton-line transport-time-skeleton" />
-    </div>
-  );
 }
 
 function RulerSkeleton() {

@@ -12,13 +12,13 @@ export function ZoomControl({
   const zoom = ZOOM_LEVELS[zoomIndex];
 
   return (
-    <div className="zoom-control">
-      <button className="zoom-btn" disabled={zoomIndex === 0} onClick={onZoomOut} title="Zoom out">
+    <div className="stepper zoom-control">
+      <button className="stepper-btn" disabled={zoomIndex === 0} onClick={onZoomOut} title="Zoom out">
         &minus;
       </button>
-      <span className="zoom-label">{zoom}x</span>
+      <span className="stepper-value">{zoom}x</span>
       <button
-        className="zoom-btn"
+        className="stepper-btn"
         disabled={zoomIndex === ZOOM_LEVELS.length - 1}
         onClick={onZoomIn}
         title="Zoom in"

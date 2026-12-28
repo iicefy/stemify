@@ -5,16 +5,12 @@ import { usePlaybackEngine } from "./hooks/usePlaybackEngine";
 import { usePlayerShortcuts } from "./hooks/usePlayerShortcuts";
 import { useTimelineGestures } from "./hooks/useTimelineGestures";
 import { useFollowPlayhead, useTimelineView } from "./hooks/useTimelineView";
-import { LoopToggle } from "./components/toolbar/LoopToggle";
-import { MasterVolume } from "./components/toolbar/MasterVolume";
-import { TimelineSkeleton, TitleSkeleton, ToolbarSkeleton, TransportSkeleton } from "./components/PlayerSkeleton";
-import { SpeedControl } from "./components/toolbar/SpeedControl";
+import { ControlBar } from "./components/toolbar/ControlBar";
+import { ControlBarSkeleton, TimelineSkeleton, TitleSkeleton } from "./components/PlayerSkeleton";
 import { TimelineOverlay, type TimelineOverlayHandle } from "./components/timeline/TimelineOverlay";
 import { TimelineRuler } from "./components/timeline/TimelineRuler";
 import { trackColor } from "./lib/trackColors";
 import { TrackLane } from "./components/timeline/TrackLane";
-import { Transport } from "./components/toolbar/Transport";
-import { ZoomControl } from "./components/toolbar/ZoomControl";
 import { ZoomScrollbar } from "./components/timeline/ZoomScrollbar";
 
 const NO_STEMS: SongDetail["stems"] = [];
@@ -60,42 +56,18 @@ export function Player({ songId, onBack }: { songId: string; onBack: () => void 
 
   return (
     <div className="daw-fullscreen">
-      <div className="daw-topbar">
-        <div className="daw-topbar-zone daw-topbar-left">
-          <button className="daw-back" onClick={onBack}>
-            &larr; Library
-          </button>
-          {song ? <h2 className="daw-song-title">{song.title}</h2> : <TitleSkeleton />}
-        </div>
-
-        <div className="daw-topbar-zone daw-topbar-center">
-          {engine.ready ? (
-            <Transport
-              isPlaying={engine.isPlaying}
-              duration={engine.duration}
-              subscribeTime={engine.subscribeTime}
-              onTogglePlay={engine.togglePlay}
-              onStop={engine.stop}
-            />
-          ) : (
-            <TransportSkeleton />
-          )}
-        </div>
-
-        <div className="daw-topbar-zone daw-topbar-right">
-          {engine.ready ? (
-            <>
-              <SpeedControl rate={engine.playbackRate} onChange={engine.setPlaybackRate} />
-              <ZoomControl zoomIndex={view.zoomIndex} onZoomIn={view.zoomIn} onZoomOut={view.zoomOut} />
-              <LoopToggle enabled={engine.loopEnabled} hasRegion={!!engine.loopRegion} onToggle={engine.toggleLoopEnabled} />
-              <span className="topbar-divider" />
-              <MasterVolume volume={engine.masterVolume} onChange={engine.setMasterVolume} />
-            </>
-          ) : (
-            <ToolbarSkeleton />
-          )}
-        </div>
-      </div>
+      <header className="daw-header">
+        <button className="daw-back" onClick={onBack}>
+          &larr; Library
+        </button>
+        {song ? (
+          <h2 className="daw-song-title" title={song.title}>
+            {song.title}
+          </h2>
+        ) : (
+          <TitleSkeleton />
+        )}
+      </header>
 
       {error && <p className="error daw-message">{error}</p>}
 
@@ -108,7 +80,10 @@ export function Player({ songId, onBack }: { songId: string; onBack: () => void 
               <TimelineRuler
                 viewStart={viewStart}
                 viewDuration={viewDuration}
+                zoomIndex={view.zoomIndex}
                 loopRegion={engine.loopRegion}
+                onZoomIn={view.zoomIn}
+                onZoomOut={view.zoomOut}
                 onSetLoopRegion={engine.setLoopRegion}
                 onClearLoop={engine.clearLoop}
                 onSeek={engine.seek}
@@ -163,6 +138,8 @@ export function Player({ songId, onBack }: { songId: string; onBack: () => void 
           )}
         </div>
       )}
+
+      {!error && (engine.ready ? <ControlBar engine={engine} /> : <ControlBarSkeleton />)}
     </div>
   );
 }

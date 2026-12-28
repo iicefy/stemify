@@ -6,9 +6,10 @@ export interface LoopFrames {
 }
 
 export type MixerCommand =
-  | { type: "load"; id: string; buffer: ArrayBuffer; byteOffset: number; length: number }
+  | { type: "load"; id: string; buffer: ArrayBuffer; byteOffset: number; length: number; pitched: boolean }
   | { type: "gain"; id: string; value: number }
   | { type: "tempo"; value: number }
+  | { type: "transpose"; semitones: number }
   | { type: "loop"; loop: LoopFrames | null }
   | { type: "seek"; frame: number; epoch: number }
   | { type: "play" }

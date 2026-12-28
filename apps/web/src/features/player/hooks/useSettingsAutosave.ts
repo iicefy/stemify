@@ -14,7 +14,7 @@ function save(songId: string, settings: SongSettings): void {
 }
 
 /**
- * Saves the mix, speed and loop for a song a moment after they settle, and
+ * Saves the mix, speed, key and loop for a song a moment after they settle, and
  * immediately when leaving the song. `settings` is null until the player has
  * loaded; the first value after that is what was just restored, so it's
  * taken as the baseline rather than saved straight back.

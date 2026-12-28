@@ -2,19 +2,26 @@ import { memo } from "react";
 import { tickTimesInRange } from "../../lib/timelineTicks";
 import { formatTime } from "../../../../lib/formatTime";
 import { useLoopDrag } from "../../hooks/useLoopDrag";
+import { ZoomControl } from "./ZoomControl";
 import type { LoopRegion } from "../../hooks/usePlaybackEngine";
 
 export const TimelineRuler = memo(function TimelineRuler({
   viewStart,
   viewDuration,
+  zoomIndex,
   loopRegion,
+  onZoomIn,
+  onZoomOut,
   onSetLoopRegion,
   onClearLoop,
   onSeek,
 }: {
   viewStart: number;
   viewDuration: number;
+  zoomIndex: number;
   loopRegion: LoopRegion | null;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
   onSetLoopRegion: (region: LoopRegion) => void;
   onClearLoop: () => void;
   onSeek: (time: number) => void;
@@ -28,7 +35,10 @@ export const TimelineRuler = memo(function TimelineRuler({
 
   return (
     <div className="track-row timeline-ruler">
-      <div className="track-header" />
+      <div className="track-header ruler-corner">
+        <span className="control-label">Zoom</span>
+        <ZoomControl zoomIndex={zoomIndex} onZoomIn={onZoomIn} onZoomOut={onZoomOut} />
+      </div>
       <div className="track-waveform ruler-track" ref={containerRef} onMouseDown={handleMouseDown}>
         {ticks.map((t) => (
           <div

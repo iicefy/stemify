@@ -8,9 +8,10 @@ export function SpeedControl({
   onChange: (rate: number) => void;
 }) {
   return (
-    <div className="speed-control" title="Playback speed (pitch stays the same)">
+    <div className="control-group" title="Playback speed (pitch stays the same)">
+      <span className="control-label">Speed</span>
       <input
-        className="speed-slider"
+        className="control-slider"
         type="range"
         min={PLAYBACK_RATE.min}
         max={PLAYBACK_RATE.max}
@@ -20,7 +21,7 @@ export function SpeedControl({
         onDoubleClick={() => onChange(1)}
         title="Double-click to reset to 1x"
       />
-      <span className="speed-value">{rate.toFixed(2)}x</span>
+      <span className="control-value speed-value">{rate.toFixed(2)}x</span>
     </div>
   );
 }
