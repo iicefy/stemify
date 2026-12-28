@@ -2,7 +2,7 @@ import mixerWorkletUrl from "./worklet/mixer.worklet.ts?worker&url";
 import { analyzePitches, detectKeys, type KeySection, type PitchContent } from "./keyDetection";
 import { decodeToPcm16, parseWav16, type Pcm16 } from "./wav";
 import { computePeakPyramid, type PeakPyramid } from "./waveform";
-import type { LoopFrames, MixerCommand, MixerEvent } from "./mixerProtocol";
+import type { LoopFrames, MixerCommand, MixerEvent, StemKind } from "./mixerProtocol";
 
 const yieldToMain = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -37,12 +37,11 @@ export class PlaybackEngine {
 
   onEnded: (() => void) | null = null;
 
-  /** Stems with `pitched: false` (drums) keep their pitch when the key changes. */
   async loadStems(
-    stems: { id: string; url: string; pitched: boolean }[]
+    stems: { id: string; url: string; kind: StemKind }[]
   ): Promise<{ peaks: Map<string, PeakPyramid>; duration: number; keys: KeySection[] }> {
     const files = await Promise.all(
-      stems.map(async (stem) => ({ id: stem.id, pitched: stem.pitched, ab: await (await fetch(stem.url)).arrayBuffer() }))
+      stems.map(async (stem) => ({ id: stem.id, kind: stem.kind, ab: await (await fetch(stem.url)).arrayBuffer() }))
     );
     this.assertAlive();
 
@@ -79,7 +78,7 @@ export class PlaybackEngine {
 
       peaks.set(file.id, computePeakPyramid(pcm.samples, this.sampleRate));
       this.totalFrames = Math.max(this.totalFrames, pcm.frames);
-      if (file.pitched) {
+      if (file.kind !== "drums") {
         await yieldToMain();
         this.assertAlive();
         pitches.push(analyzePitches(pcm.samples, this.sampleRate));
@@ -88,7 +87,7 @@ export class PlaybackEngine {
       // Transferring hands the buffer to the audio thread with no copy.
       const { buffer, byteOffset, length } = pcm.samples;
       this.send(
-        { type: "load", id: file.id, buffer: buffer as ArrayBuffer, byteOffset, length, pitched: file.pitched },
+        { type: "load", id: file.id, buffer: buffer as ArrayBuffer, byteOffset, length, kind: file.kind },
         [buffer as ArrayBuffer]
       );
       await yieldToMain(); // keep the page responsive between stems

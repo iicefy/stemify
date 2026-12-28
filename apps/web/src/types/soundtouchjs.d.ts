@@ -7,7 +7,14 @@ declare module "soundtouchjs" {
     receive(numFrames?: number): void;
   }
 
+  export class Stretch {
+    readonly overlapLength: number; // frames
+    readonly seekLength: number; // frames
+    setParameters(sampleRate: number, sequenceMs: number, seekWindowMs: number, overlapMs: number): void;
+  }
+
   export class SoundTouch {
+    readonly stretch: Stretch;
     tempo: number;
     pitch: number;
     readonly inputBuffer: FifoSampleBuffer;

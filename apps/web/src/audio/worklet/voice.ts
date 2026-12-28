@@ -1,8 +1,18 @@
 import { SoundTouch } from "soundtouchjs";
+import type { StemKind } from "../mixerProtocol";
 import { PcmSource } from "./pcmSource";
 
 /** Input frames fed to SoundTouch per step. */
 const CHUNK_FRAMES = 1024;
+
+/**
+ * SoundTouch stretches by cutting the sound into pieces and crossfading them.
+ * Its default 8ms crossfade is shorter than a single cycle of a bass note
+ * (24ms at low E), so the pieces join out of step and the note breaks up.
+ * These lengths fit whole cycles. They'd smear sharper sounds, so only bass
+ * uses them.
+ */
+const BASS_STRETCH = { sampleRate: 44100, sequenceMs: 120, seekWindowMs: 30, overlapMs: 40 };
 
 /** One stem: its samples, its own SoundTouch, and its gain. */
 export class Voice {
@@ -17,12 +27,16 @@ export class Voice {
   target = 1;
   exhausted = false;
 
-  /** `pitched: false` is for stems with no key to change (drums). */
   constructor(
     samples: Int16Array,
-    private readonly pitched: boolean
+    private readonly kind: StemKind
   ) {
     this.source = new PcmSource(samples);
+    if (kind === "bass") {
+      const { sampleRate, sequenceMs, seekWindowMs, overlapMs } = BASS_STRETCH;
+      this.st.stretch.setParameters(sampleRate, sequenceMs, seekWindowMs, overlapMs);
+    }
+    this.reset(0);
   }
 
   get output() {
@@ -33,15 +47,23 @@ export class Voice {
     return this.output.frameCount;
   }
 
-  setTempo(tempo: number): void {
+  /** Restarts the voice at `frame`: audio already buffered isn't valid at a new speed or pitch. */
+  setStretch(tempo: number, semitones: number, frame: number): void {
     this.tempo = tempo;
-    this.st.tempo = tempo;
+    this.pitch = this.kind === "drums" ? 1 : 2 ** (semitones / 12);
+    this.st.tempo = this.tempo;
+    this.st.pitch = this.pitch;
+    this.reset(frame);
   }
 
-  /** Call `reset` afterwards: audio already buffered isn't valid at the new pitch. */
-  setTranspose(semitones: number): void {
-    this.pitch = this.pitched ? 2 ** (semitones / 12) : 1;
-    this.st.pitch = this.pitch;
+  /** At the original speed and pitch the samples are played untouched. */
+  private get bypassed(): boolean {
+    return this.tempo === 1 && this.pitch === 1;
+  }
+
+  /** Source frames per frame inside the stretch stage, which runs after resampling when pitching down. */
+  private get stretchScale(): number {
+    return Math.min(1, this.pitch);
   }
 
   feed(): void {
@@ -51,12 +73,21 @@ export class Voice {
       return;
     }
     this.readPos += n;
+    if (this.bypassed) {
+      this.output.putSamples(this.scratch, 0, n);
+      return;
+    }
     this.st.inputBuffer.putSamples(this.scratch, 0, n);
     this.st.process();
   }
 
+  /** The source position being heard now (virtual, like readPos). */
+  get audiblePos(): number {
+    return this.readPos - this.buffered() + this.seekLead;
+  }
+
   /** Source frames still buffered inside SoundTouch (not yet audible). */
-  buffered(): number {
+  private buffered(): number {
     const { st, tempo, pitch } = this;
     // Between the stages, audio is already stretched when pitching up
     // (stretch runs first) but only resampled when pitching down.
@@ -68,9 +99,18 @@ export class Voice {
     );
   }
 
+  /** SoundTouch picks each piece from a search window, so it plays this far ahead on average. */
+  private get seekLead(): number {
+    return this.bypassed ? 0 : (this.st.stretch.seekLength / 2) * this.stretchScale;
+  }
+
   reset(frame: number): void {
     this.st.clear();
-    this.readPos = frame;
+    // Start early by as much as SoundTouch will run ahead (the search window
+    // plus the first crossfade, which it swallows). It differs per stem, so
+    // without this the stems would play out of time with each other.
+    const swallowed = this.bypassed ? 0 : this.st.stretch.overlapLength * this.stretchScale;
+    this.readPos = Math.round(frame - this.seekLead - swallowed);
     this.exhausted = false;
   }
 }

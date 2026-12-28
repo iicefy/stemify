@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { StemKind } from "../../../audio/mixerProtocol";
 import { PlaybackEngine } from "../../../audio/PlaybackEngine";
 import type { KeySection } from "../../../audio/keyDetection";
 import type { PeakPyramid } from "../../../audio/waveform";
@@ -11,6 +12,10 @@ export type { LoopRegion } from "../../../api";
 export type TrackState = TrackMix;
 export type TimeListener = (time: number) => void;
 export type SubscribeTime = (listener: TimeListener) => () => void;
+
+function stemKind(name: string): StemKind {
+  return name === "drums" || name === "bass" ? name : "other";
+}
 
 /** mute/solo/volume -> the gain each track actually plays at. */
 function effectiveGains(trackStates: Map<string, TrackMix>): Map<string, number> {
@@ -97,7 +102,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
     emitTime(0);
 
     engine
-      .loadStems(stems.map((s) => ({ id: s.id, url: stemUrl(songId, s.id), pitched: s.name !== "drums" })))
+      .loadStems(stems.map((s) => ({ id: s.id, url: stemUrl(songId, s.id), kind: stemKind(s.name) })))
       .then(({ peaks, duration, keys }) => {
         if (cancelled) return;
         const restored = restoreSettings(settingsRef.current, stems, duration);

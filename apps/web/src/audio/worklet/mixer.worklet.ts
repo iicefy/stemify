@@ -41,9 +41,8 @@ class StemMixerProcessor extends AudioWorkletProcessor {
   private handle(cmd: MixerCommand): void {
     switch (cmd.type) {
       case "load": {
-        const voice = new Voice(new Int16Array(cmd.buffer, cmd.byteOffset, cmd.length), cmd.pitched);
-        voice.setTempo(this.tempo);
-        voice.setTranspose(this.semitones);
+        const voice = new Voice(new Int16Array(cmd.buffer, cmd.byteOffset, cmd.length), cmd.kind);
+        voice.setStretch(this.tempo, this.semitones, 0);
         voice.source.loop = this.loop;
         this.voices.set(cmd.id, voice);
         this.order = [...this.voices.values()];
@@ -56,11 +55,10 @@ class StemMixerProcessor extends AudioWorkletProcessor {
         break;
       }
       case "tempo":
-        this.tempo = cmd.value;
-        for (const v of this.order) v.setTempo(cmd.value);
+        this.setStretch(cmd.value, this.semitones);
         break;
       case "transpose":
-        this.setTranspose(cmd.semitones);
+        this.setStretch(this.tempo, cmd.semitones);
         break;
       case "loop":
         this.setLoop(cmd.loop);
@@ -93,24 +91,21 @@ class StemMixerProcessor extends AudioWorkletProcessor {
     this.loop = loop;
   }
 
-  private setTranspose(semitones: number): void {
-    if (semitones === this.semitones) return;
-    this.semitones = semitones;
-    // SoundTouch reorders its stages when the pitch crosses 1, which would
-    // garble whatever is buffered. Restarting every voice from the audible
-    // position avoids that, keeps the stems aligned, and makes the new key
-    // heard at once.
+  private setStretch(tempo: number, semitones: number): void {
+    if (tempo === this.tempo && semitones === this.semitones) return;
+    // Restarting every voice from the audible position keeps the stems
+    // aligned (each has a different amount buffered at the old settings) and
+    // makes the change heard at once.
     const frame = this.audibleFrame();
-    for (const v of this.order) {
-      v.setTranspose(semitones);
-      v.reset(frame);
-    }
+    this.tempo = tempo;
+    this.semitones = semitones;
+    for (const v of this.order) v.setStretch(tempo, semitones, frame);
   }
 
   /** Audible position: what's been fed minus what's still queued, folded into the loop. */
   private audibleVirtual(): number {
     const ref = this.order[0];
-    return ref ? Math.max(0, ref.readPos - ref.buffered()) : 0;
+    return ref ? Math.max(0, ref.audiblePos) : 0;
   }
 
   /** Audible position in the song itself. */
