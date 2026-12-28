@@ -1,4 +1,5 @@
 import mixerWorkletUrl from "./worklet/mixer.worklet.ts?worker&url";
+import { analyzePitches, detectKeys, type KeySection, type PitchContent } from "./keyDetection";
 import { decodeToPcm16, parseWav16, type Pcm16 } from "./wav";
 import { computePeakPyramid, type PeakPyramid } from "./waveform";
 import type { LoopFrames, MixerCommand, MixerEvent } from "./mixerProtocol";
@@ -39,7 +40,7 @@ export class PlaybackEngine {
   /** Stems with `pitched: false` (drums) keep their pitch when the key changes. */
   async loadStems(
     stems: { id: string; url: string; pitched: boolean }[]
-  ): Promise<{ peaks: Map<string, PeakPyramid>; duration: number }> {
+  ): Promise<{ peaks: Map<string, PeakPyramid>; duration: number; keys: KeySection[] }> {
     const files = await Promise.all(
       stems.map(async (stem) => ({ id: stem.id, pitched: stem.pitched, ab: await (await fetch(stem.url)).arrayBuffer() }))
     );
@@ -68,6 +69,7 @@ export class PlaybackEngine {
     this.node = node;
 
     const peaks = new Map<string, PeakPyramid>();
+    const pitches: PitchContent[] = [];
     for (const file of files) {
       // Anything that isn't 16-bit PCM at the shared rate goes through the
       // browser decoder (which also resamples to the context rate).
@@ -77,6 +79,11 @@ export class PlaybackEngine {
 
       peaks.set(file.id, computePeakPyramid(pcm.samples, this.sampleRate));
       this.totalFrames = Math.max(this.totalFrames, pcm.frames);
+      if (file.pitched) {
+        await yieldToMain();
+        this.assertAlive();
+        pitches.push(analyzePitches(pcm.samples, this.sampleRate));
+      }
 
       // Transferring hands the buffer to the audio thread with no copy.
       const { buffer, byteOffset, length } = pcm.samples;
@@ -93,7 +100,7 @@ export class PlaybackEngine {
     for (const [id, value] of this.gains) this.send({ type: "gain", id, value });
     if (this.loop) this.applyLoop();
 
-    return { peaks, duration: this.totalFrames / this.sampleRate };
+    return { peaks, duration: this.totalFrames / this.sampleRate, keys: detectKeys(pitches) };
   }
 
   private assertAlive(): void {

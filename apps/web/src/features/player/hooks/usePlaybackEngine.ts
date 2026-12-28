@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlaybackEngine } from "../../../audio/PlaybackEngine";
+import type { KeySection } from "../../../audio/keyDetection";
 import type { PeakPyramid } from "../../../audio/waveform";
 import { stemUrl, type LoopRegion, type SongSettings, type Stem, type TrackMix } from "../../../api";
 import { clamp } from "../../../lib/math";
@@ -33,6 +34,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [peaksByStem, setPeaksByStem] = useState<Map<string, PeakPyramid>>(new Map());
+  const [keys, setKeys] = useState<KeySection[]>([]);
   const [trackStates, setTrackStates] = useState<Map<string, TrackMix>>(new Map());
   const [masterVolume, setMasterVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -96,10 +98,11 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
 
     engine
       .loadStems(stems.map((s) => ({ id: s.id, url: stemUrl(songId, s.id), pitched: s.name !== "drums" })))
-      .then(({ peaks, duration }) => {
+      .then(({ peaks, duration, keys }) => {
         if (cancelled) return;
         const restored = restoreSettings(settingsRef.current, stems, duration);
         setPeaksByStem(peaks);
+        setKeys(keys);
         setTrackStates(restored.trackStates);
         setMasterVolume(restored.masterVolume);
         setPlaybackRate(restored.playbackRate);
@@ -235,6 +238,7 @@ export function usePlaybackEngine(songId: string, stems: Stem[], settings: SongS
     getCurrentTime,
     isPlaying,
     peaksByStem,
+    keys,
     trackStates,
     masterVolume,
     playbackRate,

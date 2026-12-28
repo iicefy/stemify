@@ -134,9 +134,17 @@
   cursor: pointer;
 }
 
-.stepper-reset:disabled {
+/* Key name plus how far it's been moved; fits "C#m +12". */
+.key-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6ch;
+  width: 8ch;
+}
+
+.key-offset {
   color: var(--text-dim);
-  cursor: default;
 }
 
 .daw-back {
@@ -645,7 +653,7 @@
 }
 
 .key-control-skeleton {
-  width: 121px;
+  width: 151px;
 }
 
 .loop-toggle-skeleton {

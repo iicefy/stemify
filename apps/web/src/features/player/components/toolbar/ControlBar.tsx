@@ -14,7 +14,12 @@ export function ControlBar({ engine }: { engine: PlaybackEngineApi }) {
     <div className="control-bar">
       <div className="control-bar-zone">
         <SpeedControl rate={engine.playbackRate} onChange={engine.setPlaybackRate} />
-        <KeyControl semitones={engine.transpose} onChange={engine.setTranspose} />
+        <KeyControl
+          keys={engine.keys}
+          semitones={engine.transpose}
+          subscribeTime={engine.subscribeTime}
+          onChange={engine.setTranspose}
+        />
       </div>
       <Transport
         isPlaying={engine.isPlaying}

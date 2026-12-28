@@ -11,7 +11,8 @@ API + soundtouchjs, sample-accurate-enough sync across all 6 stems,
 per-track mute/solo/volume, waveform lanes, click-to-seek, transport
 bar, master volume, drag-to-loop a section, pitch-preserving playback
 speed 0.5x-1.5x, and key change of up to 12 semitones either way with
-the drums left alone).
+the drums left alone). The song's key is detected from its stems,
+including key changes partway through.
 
 ## Local dev
 
